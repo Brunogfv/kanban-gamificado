@@ -11,7 +11,11 @@ async function criar(req, res) {
 }
 
 async function atualizar(req, res) {
-  const etiqueta = await etiquetasService.atualizar(req.usuarioId, req.dados.params.id, req.dados.body);
+  const etiqueta = await etiquetasService.atualizar(
+    req.usuarioId,
+    req.dados.params.id,
+    req.dados.body
+  );
   res.json(etiqueta);
 }
 

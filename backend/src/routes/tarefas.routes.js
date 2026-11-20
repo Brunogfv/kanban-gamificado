@@ -36,7 +36,11 @@ router.patch(
   asyncHandler(controller.mover)
 );
 router.post('/:id/concluir', validar({ params: idParam }), asyncHandler(controller.concluir));
-router.patch('/:id', validar({ params: idParam, body: editarTarefaBody }), asyncHandler(controller.editar));
+router.patch(
+  '/:id',
+  validar({ params: idParam, body: editarTarefaBody }),
+  asyncHandler(controller.editar)
+);
 router.delete('/:id', validar({ params: idParam }), asyncHandler(controller.excluir));
 
 module.exports = router;

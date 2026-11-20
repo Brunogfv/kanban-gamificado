@@ -12,10 +12,7 @@ async function listar(usuarioId, { tarefaId, limite }) {
   const filtro = { usuarioId };
   if (tarefaId) filtro.tarefaId = tarefaId;
 
-  const atividades = await AtividadeTarefa.find(filtro)
-    .sort({ criadoEm: -1 })
-    .limit(limite)
-    .lean();
+  const atividades = await AtividadeTarefa.find(filtro).sort({ criadoEm: -1 }).limit(limite).lean();
 
   return atividades.map((atividade) => ({
     id: atividade._id.toString(),

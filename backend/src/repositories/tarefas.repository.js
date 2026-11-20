@@ -172,10 +172,10 @@ async function atualizarCampos(client, id, usuarioId, campos) {
 }
 
 async function excluir(client, id, usuarioId) {
-  const { rowCount } = await client.query(
-    'DELETE FROM tarefas WHERE id = $1 AND usuario_id = $2',
-    [id, usuarioId]
-  );
+  const { rowCount } = await client.query('DELETE FROM tarefas WHERE id = $1 AND usuario_id = $2', [
+    id,
+    usuarioId,
+  ]);
 
   return rowCount;
 }

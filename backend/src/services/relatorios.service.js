@@ -29,7 +29,9 @@ async function xpPorDia(usuarioId, dias) {
     { $match: { usuarioId, tipo: 'xp_ganho', criadoEm: { $gte: dataDeInicio(dias) } } },
     {
       $group: {
-        _id: { $dateToString: { format: '%Y-%m-%d', date: '$criadoEm', timezone: 'America/Recife' } },
+        _id: {
+          $dateToString: { format: '%Y-%m-%d', date: '$criadoEm', timezone: 'America/Recife' },
+        },
         xp: { $sum: '$xp' },
         tarefas: { $sum: 1 },
       },

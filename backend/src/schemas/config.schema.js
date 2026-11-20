@@ -15,7 +15,12 @@ const salvarConfigBody = z
       tema: z.enum(['claro', 'escuro']).optional(),
       mostrarConcluidas: z.boolean().optional(),
       ordenacaoPadrao: z.enum(['posicao', 'prazo', 'prioridade']).optional(),
-      limiteWip: z.number().int().min(1, 'O limite WIP mínimo é 1.').max(50, 'O limite WIP máximo é 50.').optional(),
+      limiteWip: z
+        .number()
+        .int()
+        .min(1, 'O limite WIP mínimo é 1.')
+        .max(50, 'O limite WIP máximo é 50.')
+        .optional(),
     },
     'Campo desconhecido no corpo da requisição.'
   )

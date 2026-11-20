@@ -11,7 +11,11 @@ async function criar(req, res) {
 }
 
 async function atualizar(req, res) {
-  const anotacao = await anotacoesService.atualizar(req.usuarioId, req.dados.params.id, req.dados.body);
+  const anotacao = await anotacoesService.atualizar(
+    req.usuarioId,
+    req.dados.params.id,
+    req.dados.body
+  );
   res.json(anotacao);
 }
 

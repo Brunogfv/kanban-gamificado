@@ -22,7 +22,12 @@ const limitador = rateLimit({
 
 const router = express.Router();
 
-router.post('/cadastro', limitador, validar({ body: cadastroBody }), asyncHandler(controller.cadastrar));
+router.post(
+  '/cadastro',
+  limitador,
+  validar({ body: cadastroBody }),
+  asyncHandler(controller.cadastrar)
+);
 router.post('/login', limitador, validar({ body: loginBody }), asyncHandler(controller.login));
 router.get('/me', autenticar, asyncHandler(controller.me));
 

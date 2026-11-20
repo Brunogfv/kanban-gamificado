@@ -109,7 +109,12 @@ async function criar(usuarioId, dados) {
     client.release();
   }
 
-  await historico.registrar({ usuarioId, tarefaId: criadaId, tipo: 'criou', statusNovo: 'a_fazer' });
+  await historico.registrar({
+    usuarioId,
+    tarefaId: criadaId,
+    tipo: 'criou',
+    statusNovo: 'a_fazer',
+  });
 
   const linha = await repo.buscarComDetalhes(usuarioId, criadaId);
   return montarTarefaComProgresso(linha);
@@ -135,15 +140,16 @@ async function editar(usuarioId, id, dados) {
     const atual = rows[0];
 
     if (!atual) throw new HttpError(404, 'Tarefa não encontrada.');
-    if (atual.status === 'concluida') throw new HttpError(409, 'Tarefa concluída não pode ser editada.');
+    if (atual.status === 'concluida')
+      throw new HttpError(409, 'Tarefa concluída não pode ser editada.');
 
     if (Object.keys(campos).length > 0) {
       await repo.atualizarCampos(client, id, usuarioId, campos);
     } else {
-      await client.query('UPDATE tarefas SET atualizado_em = now() WHERE id = $1 AND usuario_id = $2', [
-        id,
-        usuarioId,
-      ]);
+      await client.query(
+        'UPDATE tarefas SET atualizado_em = now() WHERE id = $1 AND usuario_id = $2',
+        [id, usuarioId]
+      );
     }
 
     if (etiquetaIds !== null) {
@@ -208,7 +214,8 @@ async function mover(usuarioId, id, { status, posicao }) {
 
     const tarefa = await repo.buscarParaMover(client, id, usuarioId);
     if (!tarefa) throw new HttpError(404, 'Tarefa não encontrada.');
-    if (tarefa.status === 'concluida') throw new HttpError(409, 'Tarefa concluída não pode ser movida.');
+    if (tarefa.status === 'concluida')
+      throw new HttpError(409, 'Tarefa concluída não pode ser movida.');
 
     statusAnterior = tarefa.status;
 
@@ -282,7 +289,9 @@ async function concluir(usuarioId, tarefaId) {
     console.error('[gamificacao] falha ao registrar no MongoDB:', err.message);
   }
 
-  const { rows } = await pool.query(`SELECT ${COLUNAS_USUARIO} FROM usuarios WHERE id = $1`, [usuarioId]);
+  const { rows } = await pool.query(`SELECT ${COLUNAS_USUARIO} FROM usuarios WHERE id = $1`, [
+    usuarioId,
+  ]);
   const usuario = montarUsuario(mapear(rows[0]));
 
   return {

@@ -182,6 +182,31 @@ As consultas e os planos de execução estão em [`docs/consultas-bd2.md`](docs/
 - Frontend: `npm run lint` e `npm run build`
 - API: `GET /api/saude` retorna `{ "postgres": "ok", "mongo": "ok" }`
 
+### Backend (Jest + Supertest)
+
+Com os containers rodando:
+
+```powershell
+cd backend
+npm run lint
+npm run format:check
+npm test
+```
+
+- `npm run format` aplica o Prettier
+- `npm test` roda auth e conclusão; os testes criam usuários aleatórios e removem tudo ao final, sem tocar na conta demo
+- Os testes de conclusão precisam do MongoDB, pois exercitam XP, nível, streak e conquistas
+
+### E2E com navegador
+
+A suíte fica em [`tests/e2e/`](tests/e2e/) e usa Edge headless via CDP:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tests/e2e/run.ps1
+```
+
+O runner sobe os bancos, roda o seed, sobe API e front, executa os cenários, limpa os usuários de teste e para os processos. Veja [`tests/e2e/README.md`](tests/e2e/README.md) para cenários individuais e opções.
+
 ## Portas
 
 | Serviço | Porta no host |

@@ -53,7 +53,9 @@ async function login({ email, senha }) {
 }
 
 async function buscarUsuario(usuarioId) {
-  const { rows } = await pool.query(`SELECT ${COLUNAS_USUARIO} FROM usuarios WHERE id = $1`, [usuarioId]);
+  const { rows } = await pool.query(`SELECT ${COLUNAS_USUARIO} FROM usuarios WHERE id = $1`, [
+    usuarioId,
+  ]);
   if (!rows[0]) throw new HttpError(401, 'Usuário não encontrado.');
   return montarUsuario(mapear(rows[0]));
 }

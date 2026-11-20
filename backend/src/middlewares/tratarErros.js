@@ -39,7 +39,8 @@ function tratarErros(err, _req, res, _next) {
   if (err.code === '22P02') return responder(res, 400, 'VALIDACAO', 'Valor em formato inválido.');
   if (err.code === 'P0002') return responder(res, 404, 'NAO_ENCONTRADO', err.message);
   if (err.code === 'P0001') return responder(res, 409, 'CONFLITO', err.message);
-  if (err.code === '40P01') return responder(res, 409, 'CONFLITO', 'Conflito de concorrência. Tente novamente.');
+  if (err.code === '40P01')
+    return responder(res, 409, 'CONFLITO', 'Conflito de concorrência. Tente novamente.');
 
   console.error(err);
   return responder(res, 500, 'ERRO_INTERNO', 'Erro interno do servidor.');

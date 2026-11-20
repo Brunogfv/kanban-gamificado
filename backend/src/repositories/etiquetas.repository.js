@@ -52,10 +52,10 @@ async function atualizar(usuarioId, id, campos) {
 }
 
 async function excluir(usuarioId, id) {
-  const { rowCount } = await pool.query(
-    'DELETE FROM etiquetas WHERE id = $1 AND usuario_id = $2',
-    [id, usuarioId]
-  );
+  const { rowCount } = await pool.query('DELETE FROM etiquetas WHERE id = $1 AND usuario_id = $2', [
+    id,
+    usuarioId,
+  ]);
 
   return rowCount;
 }

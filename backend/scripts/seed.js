@@ -20,7 +20,9 @@ const DIA = 24 * 60 * 60 * 1000;
 
 async function obterUsuario() {
   const hash = await bcrypt.hash(SENHA, 10);
-  const { rows } = await pool.query('SELECT id FROM usuarios WHERE lower(email) = lower($1)', [EMAIL]);
+  const { rows } = await pool.query('SELECT id FROM usuarios WHERE lower(email) = lower($1)', [
+    EMAIL,
+  ]);
 
   let usuarioId;
 
@@ -343,7 +345,16 @@ async function main() {
     });
   }
 
-  for (const tarefa of [modelar, api, front, apresentacao, normalizacao, cte, portfolio, pullRequest]) {
+  for (const tarefa of [
+    modelar,
+    api,
+    front,
+    apresentacao,
+    normalizacao,
+    cte,
+    portfolio,
+    pullRequest,
+  ]) {
     await criarAtividade(usuarioId, tarefa.id, 'editou', {
       detalhes: { campos: ['descricao'] },
       criadoEm: new Date(agora.getTime() - 1 * DIA),
@@ -360,9 +371,7 @@ async function main() {
       { texto: 'Montar o front-end', feito: false },
       { texto: 'Preparar a apresentação', feito: false },
     ],
-    anexos: [
-      { nome: 'Enunciado', url: 'https://exemplo.com/enunciado.pdf', tipo: 'pdf' },
-    ],
+    anexos: [{ nome: 'Enunciado', url: 'https://exemplo.com/enunciado.pdf', tipo: 'pdf' }],
   });
   await Anotacao.updateOne(
     { _id: notaProjeto._id },
