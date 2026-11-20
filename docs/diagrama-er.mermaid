@@ -1,0 +1,68 @@
+# Diagrama ER — Kanban Gamificado
+
+## PostgreSQL
+
+```mermaid
+erDiagram
+  usuarios ||--o{ tarefas : "possui"
+  usuarios ||--o{ etiquetas : "possui"
+  tarefas ||--o{ tarefas : "subtarefas"
+  tarefas ||--o{ tarefa_etiqueta : "recebe"
+  etiquetas ||--o{ tarefa_etiqueta : "aplica-se"
+
+  usuarios {
+    int id PK
+    varchar nome
+    varchar email UK
+    varchar senha_hash
+    int xp_total
+    int nivel
+    int streak_atual
+    int melhor_streak
+    date ultimo_dia_ativo
+    timestamptz criado_em
+    timestamptz atualizado_em
+  }
+
+  tarefas {
+    int id PK
+    int usuario_id FK
+    int tarefa_pai_id FK
+    varchar titulo
+    text descricao
+    prioridade_tarefa prioridade
+    status_tarefa status
+    int posicao
+    timestamptz prazo
+    int xp_recompensa
+    timestamptz concluida_em
+    timestamptz criado_em
+    timestamptz atualizado_em
+  }
+
+  etiquetas {
+    int id PK
+    int usuario_id FK
+    varchar nome
+    varchar cor
+    timestamptz criado_em
+  }
+
+  tarefa_etiqueta {
+    int tarefa_id PK
+    int etiqueta_id PK
+  }
+```
+
+## MongoDB (modelo de documentos)
+
+| Coleção | Campos principais | Índices |
+|---|---|---|
+| `historico_atividades` | `usuarioId`, `tarefaId`, `tipo`, `statusAnterior`, `statusNovo`, `detalhes`, `criadoEm` | `{usuarioId, criadoEm:-1}`, `{usuarioId, tarefaId, criadoEm:-1}` |
+| `eventos_gamificacao` | `usuarioId`, `tipo`, `tarefaId`, `xp`, `streak`, `nivelAnterior`, `nivelNovo`, `conquistaCodigo`, `criadoEm` | `{usuarioId, tipo, criadoEm:-1}` |
+| `conquistas` | `codigo` (único), `nome`, `descricao`, `icone`, `xpBonus`, `criterio.metrica`, `criterio.valorMinimo` | `{codigo} unique` |
+| `perfis_gamificacao` | `usuarioId` (único), `conquistas[]`, `contadores.tarefasConcluidas`, `contadores.urgentesConcluidas`, `contadores.melhorStreak` | `{usuarioId} unique` |
+| `anotacoes` | `usuarioId`, `tarefaId`, `texto`, `checklist[]`, `anexos[]`, `criadoEm`, `atualizadoEm` | `{usuarioId, tarefaId, criadoEm:-1}` |
+| `config_quadros` | `usuarioId` (único), `colunas[]`, `tema`, `mostrarConcluidas`, `ordenacaoPadrao`, `limiteWip` | `{usuarioId} unique` |
+
+`usuarioId` e `tarefaId` referenciam os ids numéricos do PostgreSQL (sem FK entre bancos).

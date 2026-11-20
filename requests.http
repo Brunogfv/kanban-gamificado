@@ -1,0 +1,267 @@
+@base = http://localhost:3000/api
+
+### Saúde
+GET {{base}}/saude
+
+### Cadastro
+POST {{base}}/auth/cadastro
+Content-Type: application/json
+
+{ "nome": "Usuário Teste", "email": "teste@exemplo.com", "senha": "Senha@123" }
+
+### Cadastro com e-mail repetido (espera 409)
+POST {{base}}/auth/cadastro
+Content-Type: application/json
+
+{ "nome": "Outro Nome", "email": "TESTE@exemplo.com", "senha": "Senha@123" }
+
+### Cadastro com senha curta (espera 400)
+POST {{base}}/auth/cadastro
+Content-Type: application/json
+
+{ "nome": "Curto", "email": "curto@exemplo.com", "senha": "123" }
+
+### Cadastro com campo desconhecido (espera 400)
+POST {{base}}/auth/cadastro
+Content-Type: application/json
+
+{ "nome": "Curto", "email": "curto@exemplo.com", "senha": "Senha@123", "admin": true }
+
+### Login
+# @name login
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "email": "teste@exemplo.com", "senha": "Senha@123" }
+
+###
+
+@token = {{login.response.body.token}}
+
+### Login com senha errada (espera 401)
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "email": "teste@exemplo.com", "senha": "SenhaErrada" }
+
+### Eu (com token)
+GET {{base}}/auth/me
+Authorization: Bearer {{token}}
+
+### Eu (sem token, espera 401)
+GET {{base}}/auth/me
+
+### Listar etiquetas
+GET {{base}}/etiquetas
+Authorization: Bearer {{token}}
+
+### Criar etiqueta
+# @name criarEtiqueta
+POST {{base}}/etiquetas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nome": "Faculdade", "cor": "#6366F1" }
+
+###
+
+@etiquetaId = {{criarEtiqueta.response.body.id}}
+
+### Criar etiqueta com nome repetido (espera 409)
+POST {{base}}/etiquetas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nome": "faculdade" }
+
+### Editar etiqueta
+PATCH {{base}}/etiquetas/{{etiquetaId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "cor": "#22C55E" }
+
+### Criar tarefa principal
+# @name criarTarefa
+POST {{base}}/tarefas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "titulo": "Entregar trabalho de Web 2 e BD 2", "prioridade": "alta", "etiquetaIds": [{{etiquetaId}}] }
+
+###
+
+@tarefaId = {{criarTarefa.response.body.id}}
+
+### Criar subtarefa
+# @name criarSubtarefa
+POST {{base}}/tarefas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "titulo": "Modelar os bancos", "prioridade": "media", "tarefaPaiId": {{tarefaId}} }
+
+###
+
+@subtarefaId = {{criarSubtarefa.response.body.id}}
+
+### Criar sub-subtarefa (nível 3)
+# @name criarNivel3
+POST {{base}}/tarefas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "titulo": "Detalhar as tabelas", "tarefaPaiId": {{subtarefaId}} }
+
+###
+
+@nivel3Id = {{criarNivel3.response.body.id}}
+
+### Criar subtarefa no quarto nível (espera 422)
+POST {{base}}/tarefas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "titulo": "Nível 4", "tarefaPaiId": {{nivel3Id}} }
+
+### Listar tarefas
+GET {{base}}/tarefas
+Authorization: Bearer {{token}}
+
+### Listar com filtros
+GET {{base}}/tarefas?prioridade=alta&busca=Entregar
+Authorization: Bearer {{token}}
+
+### Detalhar tarefa (árvore)
+GET {{base}}/tarefas/{{tarefaId}}
+Authorization: Bearer {{token}}
+
+### Editar tarefa
+PATCH {{base}}/tarefas/{{tarefaId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "titulo": "Entregar trabalho final", "prioridade": "urgente", "prazo": null, "etiquetaIds": [{{etiquetaId}}] }
+
+### Editar tarefa tentando mudar status (espera 400)
+PATCH {{base}}/tarefas/{{tarefaId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "em_andamento" }
+
+### Mover tarefa para Em andamento
+PATCH {{base}}/tarefas/{{tarefaId}}/mover
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "em_andamento", "posicao": 0 }
+
+### Mover usando status concluida (espera 400)
+PATCH {{base}}/tarefas/{{tarefaId}}/mover
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "concluida", "posicao": 0 }
+
+### Concluir sub-subtarefa (nível 3)
+POST {{base}}/tarefas/{{nivel3Id}}/concluir
+Authorization: Bearer {{token}}
+
+### Concluir subtarefa
+POST {{base}}/tarefas/{{subtarefaId}}/concluir
+Authorization: Bearer {{token}}
+
+### Concluir tarefa principal (retorna gamificação)
+POST {{base}}/tarefas/{{tarefaId}}/concluir
+Authorization: Bearer {{token}}
+
+### Mover tarefa concluída (espera 409)
+PATCH {{base}}/tarefas/{{tarefaId}}/mover
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "a_fazer", "posicao": 0 }
+
+### Perfil de gamificação
+GET {{base}}/gamificacao/perfil
+Authorization: Bearer {{token}}
+
+### Eventos recentes
+GET {{base}}/gamificacao/eventos?limite=20
+Authorization: Bearer {{token}}
+
+### Histórico
+GET {{base}}/historico?limite=50
+Authorization: Bearer {{token}}
+
+### Histórico de uma tarefa
+GET {{base}}/historico?tarefaId={{tarefaId}}
+Authorization: Bearer {{token}}
+
+### Listar anotações da tarefa
+GET {{base}}/tarefas/{{tarefaId}}/anotacoes
+Authorization: Bearer {{token}}
+
+### Criar anotação
+# @name criarAnotacao
+POST {{base}}/tarefas/{{tarefaId}}/anotacoes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "texto": "Revisar a introdução",
+  "checklist": [{ "texto": "Ler o enunciado", "feito": true }, { "texto": "Escrever a conclusão" }],
+  "anexos": [{ "nome": "Enunciado", "url": "https://exemplo.com/enunciado.pdf", "tipo": "pdf" }]
+}
+
+###
+
+@anotacaoId = {{criarAnotacao.response.body.id}}
+
+### Editar anotação
+PATCH {{base}}/anotacoes/{{anotacaoId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "texto": "Revisar a introdução e a conclusão", "checklist": [{ "texto": "Ler o enunciado", "feito": true }] }
+
+### Excluir anotação
+DELETE {{base}}/anotacoes/{{anotacaoId}}
+Authorization: Bearer {{token}}
+
+### Configuração do quadro
+GET {{base}}/config/quadro
+Authorization: Bearer {{token}}
+
+### Salvar configuração do quadro
+PUT {{base}}/config/quadro
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "colunas": ["a_fazer", "em_andamento", "concluida"], "tema": "escuro", "mostrarConcluidas": false, "ordenacaoPadrao": "prazo", "limiteWip": 7 }
+
+### Relatório resumo
+GET {{base}}/relatorios/resumo
+Authorization: Bearer {{token}}
+
+### XP por dia
+GET {{base}}/relatorios/xp-por-dia?dias=30
+Authorization: Bearer {{token}}
+
+### Atividades por tipo
+GET {{base}}/relatorios/atividades-por-tipo?dias=30
+Authorization: Bearer {{token}}
+
+### Excluir subtarefa (cascata)
+DELETE {{base}}/tarefas/{{subtarefaId}}
+Authorization: Bearer {{token}}
+
+### Excluir tarefa principal
+DELETE {{base}}/tarefas/{{tarefaId}}
+Authorization: Bearer {{token}}
+
+### Excluir etiqueta
+DELETE {{base}}/etiquetas/{{etiquetaId}}
+Authorization: Bearer {{token}}
+
