@@ -202,3 +202,5 @@ As consultas e os planos de execução estão em [`docs/consultas-bd2.md`](docs/
 ## Documentação principal
 
 O arquivo [`PROJETO.md`](PROJETO.md) é a fonte da verdade do projeto: requisitos, regras de negócio, contratos da API, fases, checklist de entrega, roteiro de apresentação e consultas para a banca.
+
+As consultas e as evidências de banco estão em [`docs/consultas-bd2.md`](docs/consultas-bd2.md). O guia interno de apresentação da dupla não é versionado.
