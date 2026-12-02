@@ -1,4 +1,9 @@
-require('dotenv').config({ quiet: true });
+const path = require('path');
+
+require('dotenv').config({
+  path: path.resolve(__dirname, '../../.env'),
+  quiet: true
+});
 
 const obrigatorias = ['DATABASE_URL', 'MONGODB_URI', 'JWT_SECRET'];
 for (const chave of obrigatorias) {

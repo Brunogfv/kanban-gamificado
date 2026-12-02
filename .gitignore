@@ -7,3 +7,5 @@ coverage/
 .DS_Store
 .vscode/
 docs/guia-apresentacao.md
+.env.*
+!.env.example
