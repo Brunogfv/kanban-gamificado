@@ -31,6 +31,8 @@ const ROTULOS_ATIVIDADE = {
   moveu: 'Moveu',
   concluiu: 'Concluiu',
   excluiu: 'Excluiu',
+  arquivou: 'Arquivou',
+  desarquivou: 'Desarquivou',
 };
 
 function Cartao({ titulo, subtitulo, children, className = '' }) {

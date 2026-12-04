@@ -30,11 +30,14 @@ router.post(
   asyncHandler(anotacoesController.criar)
 );
 router.post('/', validar({ body: criarTarefaBody }), asyncHandler(controller.criar));
+router.post('/arquivar-concluidas', asyncHandler(controller.arquivarConcluidas));
 router.patch(
   '/:id/mover',
   validar({ params: idParam, body: moverTarefaBody }),
   asyncHandler(controller.mover)
 );
+router.post('/:id/arquivar', validar({ params: idParam }), asyncHandler(controller.arquivar));
+router.post('/:id/desarquivar', validar({ params: idParam }), asyncHandler(controller.desarquivar));
 router.post('/:id/concluir', validar({ params: idParam }), asyncHandler(controller.concluir));
 router.patch(
   '/:id',

@@ -11,7 +11,7 @@ const atividadeSchema = new Schema(
     tipo: {
       type: String,
       required: true,
-      enum: ['criou', 'editou', 'moveu', 'concluiu', 'excluiu'],
+      enum: ['criou', 'editou', 'moveu', 'concluiu', 'excluiu', 'arquivou', 'desarquivou'],
     },
     statusAnterior: { type: String, enum: STATUS_TAREFA },
     statusNovo: { type: String, enum: STATUS_TAREFA },
@@ -132,6 +132,7 @@ const configSchema = new Schema(
     mostrarConcluidas: { type: Boolean, default: true },
     ordenacaoPadrao: { type: String, enum: ['posicao', 'prazo', 'prioridade'], default: 'posicao' },
     limiteWip: { type: Number, default: 5, min: 1, max: 50 },
+    diasParaArquivar: { type: Number, default: null, min: 1, max: 365 },
   },
   { collection: 'config_quadros', versionKey: false }
 );

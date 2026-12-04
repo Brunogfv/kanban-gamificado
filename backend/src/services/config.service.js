@@ -7,6 +7,7 @@ function montarConfig(config) {
     mostrarConcluidas: config.mostrarConcluidas,
     ordenacaoPadrao: config.ordenacaoPadrao,
     limiteWip: config.limiteWip,
+    diasParaArquivar: config.diasParaArquivar ?? null,
   };
 }
 

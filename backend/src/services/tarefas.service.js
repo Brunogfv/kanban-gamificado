@@ -5,7 +5,7 @@ const repo = require('../repositories/tarefas.repository');
 const historico = require('./historico.service');
 const gamificacao = require('./gamificacao.service');
 const { COLUNAS_USUARIO, montarUsuario } = require('./auth.service');
-const { Anotacao } = require('../models/mongo');
+const { Anotacao, ConfigQuadro } = require('../models/mongo');
 
 const PROFUNDIDADE_MAXIMA = 3;
 const CAMPOS_EDITAVEIS = ['titulo', 'descricao', 'prioridade', 'prazo'];
@@ -29,7 +29,28 @@ function montarNo(linha) {
   return { ...dados, profundidade, subtarefas: [] };
 }
 
+async function arquivarAutomaticas(usuarioId) {
+  try {
+    const config = await ConfigQuadro.findOne({ usuarioId }).select('diasParaArquivar').lean();
+    const dias = config?.diasParaArquivar;
+
+    if (!dias) return;
+
+    const total = await repo.arquivarConcluidasAntigas(usuarioId, dias);
+
+    if (total > 0) {
+      console.log(`[arquivamento] ${total} tarefa(s) arquivada(s) automaticamente.`);
+    }
+  } catch (err) {
+    console.error('[arquivamento] falha ao arquivar automaticamente:', err.message);
+  }
+}
+
 async function listar(usuarioId, filtros) {
+  if (!filtros.arquivadas) {
+    await arquivarAutomaticas(usuarioId);
+  }
+
   const linhas = await repo.listarPrincipais(usuarioId, filtros);
   return linhas.map(montarTarefaComProgresso);
 }
@@ -262,6 +283,44 @@ async function mover(usuarioId, id, { status, posicao }) {
   return montarTarefaComProgresso(linha);
 }
 
+async function arquivar(usuarioId, id) {
+  const atual = mapear(await repo.buscarParaArquivar(id, usuarioId));
+
+  if (!atual) throw new HttpError(404, 'Tarefa não encontrada.');
+  if (atual.status !== 'concluida') {
+    throw new HttpError(409, 'Apenas tarefas concluídas podem ser arquivadas.');
+  }
+  if (atual.arquivadaEm) throw new HttpError(409, 'Tarefa já está arquivada.');
+
+  const linha = await repo.arquivar(id, usuarioId);
+
+  if (!linha) throw new HttpError(409, 'Não foi possível arquivar a tarefa.');
+
+  await historico.registrar({ usuarioId, tarefaId: id, tipo: 'arquivou' });
+
+  return montarTarefaComProgresso(await repo.buscarComDetalhes(usuarioId, id));
+}
+
+async function desarquivar(usuarioId, id) {
+  const atual = mapear(await repo.buscarParaArquivar(id, usuarioId));
+
+  if (!atual) throw new HttpError(404, 'Tarefa não encontrada.');
+  if (!atual.arquivadaEm) throw new HttpError(409, 'Tarefa não está arquivada.');
+
+  const linha = await repo.desarquivar(id, usuarioId);
+
+  if (!linha) throw new HttpError(409, 'Não foi possível desarquivar a tarefa.');
+
+  await historico.registrar({ usuarioId, tarefaId: id, tipo: 'desarquivou' });
+
+  return montarTarefaComProgresso(await repo.buscarComDetalhes(usuarioId, id));
+}
+
+async function arquivarConcluidas(usuarioId) {
+  const total = await repo.arquivarConcluidas(usuarioId);
+  return { total };
+}
+
 async function concluir(usuarioId, tarefaId) {
   let resultado;
 
@@ -307,4 +366,15 @@ async function concluir(usuarioId, tarefaId) {
   };
 }
 
-module.exports = { listar, detalhar, criar, editar, excluir, mover, concluir };
+module.exports = {
+  listar,
+  detalhar,
+  criar,
+  editar,
+  excluir,
+  mover,
+  arquivar,
+  desarquivar,
+  arquivarConcluidas,
+  concluir,
+};

@@ -19,7 +19,12 @@ import { useConfigQuadro } from '../hooks/useConfig';
 import { useDebounce } from '../hooks/useDebounce';
 import { useEtiquetas } from '../hooks/useEtiquetas';
 import { useAuth } from '../hooks/useAuth';
-import { useConcluirTarefa, useMoverTarefa, useTarefas } from '../hooks/useTarefas';
+import {
+  useArquivarConcluidas,
+  useConcluirTarefa,
+  useMoverTarefa,
+  useTarefas,
+} from '../hooks/useTarefas';
 
 const STATUS = ['a_fazer', 'em_andamento', 'concluida'];
 const LISTA_VAZIA = [];
@@ -52,6 +57,7 @@ export default function Quadro() {
   const [modalAberto, setModalAberto] = useState(false);
   const [tarefaAtiva, setTarefaAtiva] = useState(null);
   const [tarefaSelecionadaId, setTarefaSelecionadaId] = useState(null);
+  const [verArquivadas, setVerArquivadas] = useState(false);
   const arrastouRef = useRef(false);
 
   const buscaDebounced = useDebounce(busca, 300);
@@ -61,8 +67,9 @@ export default function Quadro() {
     if (buscaDebounced.trim()) filtros.busca = buscaDebounced.trim();
     if (prioridade) filtros.prioridade = prioridade;
     if (etiquetaId) filtros.etiquetaId = Number(etiquetaId);
+    if (verArquivadas) filtros.arquivadas = true;
     return filtros;
-  }, [buscaDebounced, prioridade, etiquetaId]);
+  }, [buscaDebounced, prioridade, etiquetaId, verArquivadas]);
 
   const tarefasQuery = useTarefas(parametros);
   const tarefas = tarefasQuery.data ?? LISTA_VAZIA;
@@ -75,6 +82,7 @@ export default function Quadro() {
 
   const mover = useMoverTarefa(parametros);
   const concluir = useConcluirTarefa(parametros);
+  const arquivarConcluidas = useArquivarConcluidas();
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -95,9 +103,9 @@ export default function Quadro() {
     return grupos;
   }, [tarefas, ordenacaoPadrao]);
 
-  const colunasVisiveis = STATUS.filter(
-    (status) => status !== 'concluida' || mostrarConcluidas
-  );
+  const colunasVisiveis = verArquivadas
+    ? ['concluida']
+    : STATUS.filter((status) => status !== 'concluida' || mostrarConcluidas);
 
   const temFiltros = Boolean(busca || prioridade || etiquetaId);
   const fecharModal = useCallback(() => setModalAberto(false), []);
@@ -168,14 +176,42 @@ export default function Quadro() {
             Olá, {usuario.nome}. Arraste os cartões para organizar seu dia.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setModalAberto(true)}
-          className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
-        >
-          + Nova tarefa
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => arquivarConcluidas.mutate()}
+            disabled={arquivarConcluidas.isPending || verArquivadas}
+            className="rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            {arquivarConcluidas.isPending ? 'Arquivando...' : 'Arquivar concluídas'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setVerArquivadas((atual) => !atual)}
+            className={`rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+              verArquivadas
+                ? 'bg-slate-900 text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900'
+                : 'border border-slate-300 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+            }`}
+          >
+            {verArquivadas ? 'Voltar ao quadro' : 'Ver arquivadas'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setModalAberto(true)}
+            className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+          >
+            + Nova tarefa
+          </button>
+        </div>
       </div>
+
+      {verArquivadas && (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          Exibindo tarefas arquivadas. Elas não aparecem no quadro ativo e podem ser desarquivadas
+          no modal.
+        </p>
+      )}
 
       <FiltrosQuadro
         busca={busca}
@@ -239,9 +275,11 @@ export default function Quadro() {
 
           {tarefas.length === 0 && (
             <p className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
-              {temFiltros
-                ? 'Nenhuma tarefa encontrada com esses filtros.'
-                : 'Você ainda não tem tarefas. Crie a primeira!'}
+              {verArquivadas
+                ? 'Nenhuma tarefa arquivada.'
+                : temFiltros
+                  ? 'Nenhuma tarefa encontrada com esses filtros.'
+                  : 'Você ainda não tem tarefas. Crie a primeira!'}
             </p>
           )}
         </>

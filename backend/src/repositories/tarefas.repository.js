@@ -24,6 +24,8 @@ async function listarPrincipais(usuarioId, filtros) {
   const condicoes = ['t.usuario_id = $1', 't.tarefa_pai_id IS NULL'];
   const valores = [usuarioId];
 
+  condicoes.push(filtros.arquivadas ? 't.arquivada_em IS NOT NULL' : 't.arquivada_em IS NULL');
+
   if (filtros.status) {
     valores.push(filtros.status);
     condicoes.push(`t.status = $${valores.length}::status_tarefa`);
@@ -228,6 +230,64 @@ async function concluirNoBanco(tarefaId, usuarioId) {
   return rows[0];
 }
 
+async function buscarParaArquivar(id, usuarioId) {
+  const { rows } = await pool.query(
+    'SELECT id, status, arquivada_em FROM tarefas WHERE id = $1 AND usuario_id = $2',
+    [id, usuarioId]
+  );
+
+  return rows[0];
+}
+
+async function arquivar(id, usuarioId) {
+  const { rows } = await pool.query(
+    `UPDATE tarefas
+     SET arquivada_em = now(), atualizado_em = now()
+     WHERE id = $1 AND usuario_id = $2 AND status = 'concluida' AND arquivada_em IS NULL
+     RETURNING *`,
+    [id, usuarioId]
+  );
+
+  return rows[0];
+}
+
+async function desarquivar(id, usuarioId) {
+  const { rows } = await pool.query(
+    `UPDATE tarefas
+     SET arquivada_em = NULL, atualizado_em = now()
+     WHERE id = $1 AND usuario_id = $2 AND arquivada_em IS NOT NULL
+     RETURNING *`,
+    [id, usuarioId]
+  );
+
+  return rows[0];
+}
+
+async function arquivarConcluidas(usuarioId) {
+  const { rowCount } = await pool.query(
+    `UPDATE tarefas
+     SET arquivada_em = now(), atualizado_em = now()
+     WHERE usuario_id = $1 AND status = 'concluida' AND arquivada_em IS NULL`,
+    [usuarioId]
+  );
+
+  return rowCount;
+}
+
+async function arquivarConcluidasAntigas(usuarioId, dias) {
+  const { rowCount } = await pool.query(
+    `UPDATE tarefas
+     SET arquivada_em = now(), atualizado_em = now()
+     WHERE usuario_id = $1
+       AND status = 'concluida'
+       AND arquivada_em IS NULL
+       AND concluida_em < now() - make_interval(days => $2::int)`,
+    [usuarioId, dias]
+  );
+
+  return rowCount;
+}
+
 module.exports = {
   listarPrincipais,
   buscarComDetalhes,
@@ -246,4 +306,9 @@ module.exports = {
   atualizarStatus,
   renumerarPosicoes,
   concluirNoBanco,
+  buscarParaArquivar,
+  arquivar,
+  desarquivar,
+  arquivarConcluidas,
+  arquivarConcluidasAntigas,
 };

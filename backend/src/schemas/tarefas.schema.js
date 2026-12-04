@@ -54,6 +54,10 @@ const listarTarefasQuery = z.strictObject(
     prioridade: prioridade.optional(),
     etiquetaId: z.coerce.number().int().positive('Etiqueta inválida.').optional(),
     busca: z.string().trim().max(150, 'A busca deve ter no máximo 150 caracteres.').optional(),
+    arquivadas: z
+      .enum(['true', 'false'], 'O filtro de arquivadas deve ser true ou false.')
+      .transform((valor) => valor === 'true')
+      .optional(),
   },
   'Parâmetro de consulta desconhecido.'
 );

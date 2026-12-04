@@ -30,9 +30,35 @@ async function mover(req, res) {
   res.json(tarefa);
 }
 
+async function arquivar(req, res) {
+  const tarefa = await tarefasService.arquivar(req.usuarioId, req.dados.params.id);
+  res.json(tarefa);
+}
+
+async function desarquivar(req, res) {
+  const tarefa = await tarefasService.desarquivar(req.usuarioId, req.dados.params.id);
+  res.json(tarefa);
+}
+
+async function arquivarConcluidas(req, res) {
+  const resultado = await tarefasService.arquivarConcluidas(req.usuarioId);
+  res.json(resultado);
+}
+
 async function concluir(req, res) {
   const resultado = await tarefasService.concluir(req.usuarioId, req.dados.params.id);
   res.json(resultado);
 }
 
-module.exports = { listar, detalhar, criar, editar, excluir, mover, concluir };
+module.exports = {
+  listar,
+  detalhar,
+  criar,
+  editar,
+  excluir,
+  mover,
+  arquivar,
+  desarquivar,
+  arquivarConcluidas,
+  concluir,
+};

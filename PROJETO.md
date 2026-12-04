@@ -100,6 +100,7 @@ Um **Kanban pessoal gamificado**. O usuário organiza tarefas em colunas (**A fa
 | RN-12 | Não é permitido criar subtarefa dentro de tarefa concluída (409). |
 | RN-13 | Conquistas são desbloqueadas uma única vez e podem dar **XP bônus**, gravado no PostgreSQL. |
 | RN-14 | A coluna "Em andamento" tem limite sugerido (WIP, padrão 5). Ao ultrapassar, o front mostra um **aviso visual**, sem bloquear. |
+| RN-15 | Uma tarefa **concluída** pode ser **arquivada** (coluna `arquivada_em`), deixando de aparecer no quadro ativo sem ser excluída. Arquivar é reversível, não altera XP, nível, streak, histórico nem relatórios. O arquivamento pode ser manual (`POST /api/tarefas/:id/arquivar`, em lote por `POST /api/tarefas/arquivar-concluidas`) ou automático após `diasParaArquivar` dias da conclusão, conforme a configuração do quadro. |
 
 Tabela de níveis (exemplo):
 
@@ -349,7 +350,7 @@ Os arquivos `schema.sql` (PostgreSQL), `mongo-models.js` (Mongoose) e `diagrama-
 | Objeto | Descrição |
 |---|---|
 | `usuarios` | Login, `xp_total`, `nivel`, `streak_atual`, `melhor_streak`, `ultimo_dia_ativo` |
-| `tarefas` | `tarefa_pai_id` (auto-relacionamento), `prioridade`, `status`, `posicao`, `prazo`, `xp_recompensa`, `concluida_em` |
+| `tarefas` | `tarefa_pai_id` (auto-relacionamento), `prioridade`, `status`, `posicao`, `prazo`, `xp_recompensa`, `concluida_em`, `arquivada_em` |
 | `etiquetas` | Etiquetas do usuário (nome único por usuário, sem diferenciar maiúsculas) |
 | `tarefa_etiqueta` | Relação N:N entre tarefas e etiquetas |
 | `fn_xp_por_prioridade()` / `fn_nivel_por_xp()` | Regras de XP e de nível |
@@ -363,6 +364,8 @@ Os arquivos `schema.sql` (PostgreSQL), `mongo-models.js` (Mongoose) e `diagrama-
 
 - `xp_recompensa` é **sobrescrito pelo trigger** em todo INSERT/UPDATE. Nunca tente gravar esse campo pela aplicação.
 - A constraint `ck_tarefa_conclusao` exige `concluida_em` preenchido **se e somente se** `status = 'concluida'`. Por isso concluir deve passar sempre por `concluir_tarefa()`.
+- A constraint `ck_tarefa_arquivamento` exige que `arquivada_em` só seja preenchida em tarefa **concluída**. Arquivar não altera `status`, `xp_recompensa` nem `concluida_em`.
+- Os índices parciais `ix_tarefas_ativas` (`WHERE arquivada_em IS NULL`) e `ix_tarefas_arquivadas` (`WHERE arquivada_em IS NOT NULL`) separam o quadro ativo do arquivo.
 - A view `v_progresso_tarefas` calcula para todas as tarefas antes de filtrar por usuário. Para uma base grande, prefira `fn_arvore_tarefa()` por tarefa. Para o trabalho, a view basta.
 - Erros levantados por `concluir_tarefa()`: `P0002` (tarefa não encontrada) e `P0001` (já concluída ou com subtarefas abertas). O service converte em 404 e 409.
 - Contagens (`COUNT`, tipo `BIGINT`) e percentuais (`NUMERIC`) chegam do driver `pg` como **string**. Configure os parsers (seção 10.1).
@@ -376,7 +379,7 @@ Os arquivos `schema.sql` (PostgreSQL), `mongo-models.js` (Mongoose) e `diagrama-
 | `conquistas` | Catálogo de medalhas (código, critério, XP bônus) | Listar catálogo; `$lookup` com perfis |
 | `perfis_gamificacao` | Conquistas desbloqueadas e contadores por usuário (1 documento por usuário) | Perfil do usuário |
 | `anotacoes` | Texto, checklist e anexos de uma tarefa | Listar por tarefa |
-| `config_quadros` | Colunas, tema, ordenação e limite WIP | Ler e salvar preferências |
+| `config_quadros` | Colunas, tema, ordenação, limite WIP e `diasParaArquivar` | Ler e salvar preferências |
 
 - `usuarioId` e `tarefaId` guardam os ids numéricos do PostgreSQL.
 - Ao excluir uma tarefa no PostgreSQL, apague também as anotações dela no MongoDB.
@@ -433,13 +436,16 @@ Formato de `usuario`:
 
 | Método e rota | Descrição |
 |---|---|
-| `GET /api/tarefas` | Lista **tarefas principais** (sem pai) com etiquetas e progresso. Filtros: `status`, `prioridade`, `etiquetaId`, `busca` (título, `ILIKE`). Ordem: `posicao, id` |
+| `GET /api/tarefas` | Lista **tarefas principais** (sem pai) com etiquetas e progresso. Filtros: `status`, `prioridade`, `etiquetaId`, `busca` (título, `ILIKE`) e `arquivadas` (`true` mostra o arquivo; padrão mostra só as ativas). Ordem: `posicao, id` |
 | `GET /api/tarefas/:id` | Detalhe com `subtarefas` (árvore aninhada, montada a partir de `fn_arvore_tarefa`), etiquetas e progresso |
 | `POST /api/tarefas` | Cria. Corpo: `{ titulo, descricao?, prioridade?, prazo?, tarefaPaiId?, etiquetaIds? }`. Nasce em `a_fazer` na última posição |
 | `PATCH /api/tarefas/:id` | Edita `titulo`, `descricao`, `prioridade`, `prazo` (aceita `null`) e `etiquetaIds` (substitui o conjunto). **Não** altera `status`, `posicao` nem `tarefaPaiId` |
 | `PATCH /api/tarefas/:id/mover` | Corpo `{ status, posicao }` com `status` ∈ `a_fazer`, `em_andamento` (`concluida` é rejeitado com 400) |
 | `POST /api/tarefas/:id/concluir` | Conclui e retorna a gamificação |
 | `DELETE /api/tarefas/:id` | Exclui a tarefa e as subtarefas (cascata) e as anotações no MongoDB. `204` |
+| `POST /api/tarefas/:id/arquivar` | Arquiva uma tarefa **concluída**. Já arquivada ou não concluída responde **409**. Não altera XP |
+| `POST /api/tarefas/:id/desarquivar` | Desarquiva (volta ao quadro ativo). Não arquivada responde **409** |
+| `POST /api/tarefas/arquivar-concluidas` | Arquiva em lote todas as tarefas concluídas ativas do usuário. Retorna `{ total }` |
 
 Formato de tarefa:
 
@@ -454,6 +460,7 @@ Formato de tarefa:
   "prazo": "2026-12-01T20:00:00.000Z",
   "xpRecompensa": 40,
   "concluidaEm": null,
+  "arquivadaEm": null,
   "tarefaPaiId": null,
   "criadoEm": "2026-11-20T12:00:00.000Z",
   "atualizadoEm": "2026-11-20T12:00:00.000Z",
@@ -463,6 +470,8 @@ Formato de tarefa:
 ```
 
 `progresso.percentual` é `null` quando não há subtarefas. No detalhe, cada item de `subtarefas` tem os campos da tarefa (sem `etiquetas` e `progresso`) mais `profundidade` e a lista `subtarefas` aninhada.
+
+`arquivadaEm` fica `null` enquanto a tarefa está ativa e recebe a data/hora ao arquivar. Tarefas arquivadas só aparecem com `GET /api/tarefas?arquivadas=true`; o detalhe (`GET /api/tarefas/:id`) continua acessível.
 
 Resposta de `POST /api/tarefas/:id/concluir`:
 
@@ -512,7 +521,7 @@ Antes de qualquer operação, confirme no PostgreSQL que a tarefa pertence ao us
 | `GET /api/gamificacao/eventos?limite=20` | Últimos eventos (XP, nível, conquistas) |
 | `GET /api/historico?tarefaId=&limite=50` | Linha do tempo de atividades |
 | `GET /api/config/quadro` | Configuração do quadro (cria a padrão se não existir) |
-| `PUT /api/config/quadro` | Salva colunas, tema, `mostrarConcluidas`, ordenação e limite WIP |
+| `PUT /api/config/quadro` | Salva colunas, tema, `mostrarConcluidas`, ordenação, limite WIP e `diasParaArquivar` (`null` desativa o arquivamento automático) |
 | `GET /api/relatorios/resumo` | PostgreSQL: contagem por status e prioridade, tarefas atrasadas, concluídas na semana |
 | `GET /api/relatorios/xp-por-dia?dias=30` | MongoDB (aggregation): XP e tarefas por dia |
 | `GET /api/relatorios/atividades-por-tipo?dias=30` | MongoDB (aggregation): ações por tipo |
@@ -616,6 +625,7 @@ Cabeçalho fixo: nome do app, navegação (Quadro, Perfil, Relatórios), **badge
   - Atualização **otimista**: a UI move o cartão na hora; se a API falhar, desfaz e mostra o `mensagem` do erro em um toast.
   - Configure o sensor com `activationConstraint: { distance: 5 }` para o clique não virar arrasto.
   - Cartões concluídos não são arrastáveis (RN-09).
+- Botões **"Arquivar concluídas"** (lote) e **"Ver arquivadas"/"Voltar ao quadro"**: o segundo alterna `GET /tarefas?arquivadas=true`. Arquivadas não aparecem no quadro ativo (RN-15).
 
 ### 9.4 Modal da tarefa
 
@@ -626,6 +636,8 @@ Abas:
 3. **Anotações** (diferencial): lista, formulário com texto e checklist.
 4. **Histórico** (diferencial): linha do tempo vinda de `/api/historico?tarefaId=`.
 
+No cabeçalho do modal, uma tarefa **concluída** exibe o botão **"Arquivar"**; se já estiver arquivada, exibe **"Desarquivar"**. Essas ações chamam `POST /api/tarefas/:id/arquivar` e `/desarquivar` e não alteram XP (RN-15).
+
 ### 9.5 Gamificação na interface
 
 Ao concluir uma tarefa, a resposta de `/concluir` dispara, em sequência: toast **"+40 XP"**, modal ou animação **"Você chegou ao nível 2!"** quando `nivelAtual > nivelAnterior`, e um toast para cada item de `conquistasDesbloqueadas`. A página **Perfil** mostra a barra de XP, o streak, o melhor streak, os contadores e a grade de conquistas (bloqueadas em cinza com o critério visível).
@@ -635,7 +647,7 @@ Ao concluir uma tarefa, a resposta de `/concluir` dispara, em sequência: toast 
 - Gráfico de linhas ou barras de **XP por dia** (`xp-por-dia`).
 - Gráficos de pizza de tarefas **por status** e **por prioridade** (`resumo`).
 - Lista de **tarefas atrasadas** e indicador de concluídas na semana.
-- Modal "Configurações do quadro": tema, mostrar concluídas, ordenação e limite WIP (`PUT /config/quadro`).
+- Modal "Configurações do quadro": tema, mostrar concluídas, ordenação, limite WIP e **arquivar concluídas após N dias** (`diasParaArquivar`, vazio desativa) via `PUT /config/quadro`.
 
 ### 9.7 Estado e dados
 
@@ -2063,6 +2075,7 @@ Ao final, **troquem de papel para revisar** o código um do outro: os dois preci
 | Como protegem senhas e sessões? | bcrypt (custo 10), JWT com expiração, rate limit no login. O token no `localStorage` é uma escolha simples; cookie `httpOnly` seria mais seguro. |
 | Por que tarefa concluída não pode ser reaberta? | Para impedir "farmar" XP. Uma evolução seria uma coluna `xp_concedido` para permitir reabrir sem pontuar de novo. |
 | O que acontece com o XP se excluir a tarefa? | O XP é mantido; excluir não desfaz o que já foi conquistado. |
+| Arquivar tarefa apaga o XP? | Não. Arquivar só preenche `arquivada_em`; o XP, o histórico e os relatórios continuam. É reversível com `/desarquivar`. |
 
 ---
 

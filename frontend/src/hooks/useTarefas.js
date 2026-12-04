@@ -135,6 +135,58 @@ export function useMoverTarefa(parametros) {
   });
 }
 
+export function useArquivarTarefa() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id) => (await api.post(`/tarefas/${id}/arquivar`)).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tarefas'] });
+      queryClient.invalidateQueries({ queryKey: ['tarefa'] });
+      queryClient.invalidateQueries({ queryKey: ['relatorios'] });
+      queryClient.invalidateQueries({ queryKey: ['historico'] });
+      toast.success('Tarefa arquivada.');
+    },
+    onError: (erro) => toast.error(mensagemDeErro(erro)),
+  });
+}
+
+export function useDesarquivarTarefa() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id) => (await api.post(`/tarefas/${id}/desarquivar`)).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tarefas'] });
+      queryClient.invalidateQueries({ queryKey: ['tarefa'] });
+      queryClient.invalidateQueries({ queryKey: ['relatorios'] });
+      queryClient.invalidateQueries({ queryKey: ['historico'] });
+      toast.success('Tarefa desarquivada.');
+    },
+    onError: (erro) => toast.error(mensagemDeErro(erro)),
+  });
+}
+
+export function useArquivarConcluidas() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => (await api.post('/tarefas/arquivar-concluidas')).data,
+    onSuccess: (dados) => {
+      queryClient.invalidateQueries({ queryKey: ['tarefas'] });
+      queryClient.invalidateQueries({ queryKey: ['tarefa'] });
+      queryClient.invalidateQueries({ queryKey: ['relatorios'] });
+      queryClient.invalidateQueries({ queryKey: ['historico'] });
+
+      const total = dados?.total ?? 0;
+      toast.success(
+        total > 0 ? `${total} tarefa(s) arquivada(s).` : 'Nenhuma tarefa concluída para arquivar.'
+      );
+    },
+    onError: (erro) => toast.error(mensagemDeErro(erro)),
+  });
+}
+
 export function useConcluirTarefa(parametros) {
   const queryClient = useQueryClient();
   const queryKey = ['tarefas', parametros];

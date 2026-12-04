@@ -31,9 +31,11 @@ CREATE TABLE tarefas (
   prazo          TIMESTAMPTZ,
   xp_recompensa  INTEGER NOT NULL DEFAULT 0 CHECK (xp_recompensa >= 0),
   concluida_em   TIMESTAMPTZ,
+  arquivada_em   TIMESTAMPTZ,
   criado_em      TIMESTAMPTZ NOT NULL DEFAULT now(),
   atualizado_em  TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT ck_tarefa_conclusao CHECK ((status = 'concluida') = (concluida_em IS NOT NULL)),
+  CONSTRAINT ck_tarefa_arquivamento CHECK (arquivada_em IS NULL OR status = 'concluida'),
   CONSTRAINT ck_tarefa_pai_proprio CHECK (tarefa_pai_id IS NULL OR tarefa_pai_id <> id)
 );
 
@@ -42,6 +44,10 @@ CREATE INDEX ix_tarefas_pai ON tarefas (tarefa_pai_id);
 CREATE INDEX ix_tarefas_concluidas ON tarefas (usuario_id, concluida_em) WHERE status = 'concluida';
 CREATE INDEX ix_tarefas_prazo_pendente ON tarefas (usuario_id, prazo)
   WHERE status <> 'concluida' AND prazo IS NOT NULL;
+CREATE INDEX ix_tarefas_ativas ON tarefas (usuario_id, status, posicao)
+  WHERE arquivada_em IS NULL;
+CREATE INDEX ix_tarefas_arquivadas ON tarefas (usuario_id, arquivada_em)
+  WHERE arquivada_em IS NOT NULL;
 
 CREATE TABLE etiquetas (
   id         SERIAL PRIMARY KEY,

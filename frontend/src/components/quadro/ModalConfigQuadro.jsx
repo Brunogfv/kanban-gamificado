@@ -11,6 +11,9 @@ function FormConfig({ config, aoFechar }) {
   const [mostrarConcluidas, setMostrarConcluidas] = useState(config.mostrarConcluidas);
   const [ordenacaoPadrao, setOrdenacaoPadrao] = useState(config.ordenacaoPadrao);
   const [limiteWip, setLimiteWip] = useState(String(config.limiteWip));
+  const [diasParaArquivar, setDiasParaArquivar] = useState(
+    config.diasParaArquivar ? String(config.diasParaArquivar) : ''
+  );
 
   function aoEnviar(evento) {
     evento.preventDefault();
@@ -21,6 +24,7 @@ function FormConfig({ config, aoFechar }) {
         mostrarConcluidas,
         ordenacaoPadrao,
         limiteWip: Number(limiteWip),
+        diasParaArquivar: diasParaArquivar ? Number(diasParaArquivar) : null,
       },
       { onSuccess: aoFechar }
     );
@@ -97,6 +101,28 @@ function FormConfig({ config, aoFechar }) {
         />
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
           Aviso visual quando a coluna Em andamento ultrapassar o limite.
+        </p>
+      </div>
+
+      <div>
+        <label
+          htmlFor="config-dias-arquivar"
+          className="text-sm font-medium text-slate-700 dark:text-slate-200"
+        >
+          Arquivar concluídas após (dias)
+        </label>
+        <input
+          id="config-dias-arquivar"
+          type="number"
+          min={1}
+          max={365}
+          value={diasParaArquivar}
+          onChange={(evento) => setDiasParaArquivar(evento.target.value)}
+          placeholder="Desativado"
+          className={classeCampo}
+        />
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Deixe vazio para desativar o arquivamento automático.
         </p>
       </div>
 

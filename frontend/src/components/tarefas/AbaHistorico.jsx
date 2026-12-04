@@ -9,6 +9,8 @@ const ROTULOS = {
   moveu: 'Moveu a tarefa',
   concluiu: 'Concluiu a tarefa',
   excluiu: 'Excluiu a tarefa',
+  arquivou: 'Arquivou a tarefa',
+  desarquivou: 'Desarquivou a tarefa',
 };
 
 export default function AbaHistorico({ tarefaId }) {

@@ -1,13 +1,36 @@
+# ============================================================================
+# Kanban Gamificado - colecao completa de requisicoes
+# Formato: VS Code REST Client / extensao compativel com @name e response.body
+#
+# Como usar:
+#   1. docker compose up -d
+#   2. cd backend; npm run seed        (opcional, para ter o usuario demo)
+#   3. Execute as requisicoes de cima para baixo (os IDs sao capturados)
+#
+# Usuario demo do seed: teste@exemplo.com / Senha@123
+# Se o usuario ja existir, o cadastro abaixo retorna 409; use o login.
+# ============================================================================
+
 @base = http://localhost:3000/api
 
-### Saúde
+
+# ============================================================================
+# SAUDE
+# ============================================================================
+
+### Saude (200 se Postgres e Mongo estiverem ok; 503 caso contrario)
 GET {{base}}/saude
 
-### Cadastro
+
+# ============================================================================
+# AUTENTICACAO
+# ============================================================================
+
+### Cadastro (espera 201)
 POST {{base}}/auth/cadastro
 Content-Type: application/json
 
-{ "nome": "Usuário Teste", "email": "teste@exemplo.com", "senha": "Senha@123" }
+{ "nome": "Usuario Teste", "email": "teste@exemplo.com", "senha": "Senha@123" }
 
 ### Cadastro com e-mail repetido (espera 409)
 POST {{base}}/auth/cadastro
@@ -27,7 +50,7 @@ Content-Type: application/json
 
 { "nome": "Curto", "email": "curto@exemplo.com", "senha": "Senha@123", "admin": true }
 
-### Login
+### Login (espera 200) - captura o token
 # @name login
 POST {{base}}/auth/login
 Content-Type: application/json
@@ -44,18 +67,23 @@ Content-Type: application/json
 
 { "email": "teste@exemplo.com", "senha": "SenhaErrada" }
 
-### Eu (com token)
+### Eu (com token) (espera 200)
 GET {{base}}/auth/me
 Authorization: Bearer {{token}}
 
-### Eu (sem token, espera 401)
+### Eu (sem token) (espera 401)
 GET {{base}}/auth/me
+
+
+# ============================================================================
+# ETIQUETAS
+# ============================================================================
 
 ### Listar etiquetas
 GET {{base}}/etiquetas
 Authorization: Bearer {{token}}
 
-### Criar etiqueta
+### Criar etiqueta (espera 201) - captura o id
 # @name criarEtiqueta
 POST {{base}}/etiquetas
 Authorization: Bearer {{token}}
@@ -74,26 +102,51 @@ Content-Type: application/json
 
 { "nome": "faculdade" }
 
-### Editar etiqueta
+### Criar etiqueta com cor invalida (espera 400)
+POST {{base}}/etiquetas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nome": "Trabalho", "cor": "verde" }
+
+### Editar etiqueta (espera 200)
 PATCH {{base}}/etiquetas/{{etiquetaId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "cor": "#22C55E" }
 
-### Criar tarefa principal
+### Editar etiqueta inexistente (espera 404)
+PATCH {{base}}/etiquetas/999999
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nome": "Nao existe" }
+
+
+# ============================================================================
+# TAREFAS - CRIACAO E HIERARQUIA (limite de 3 niveis)
+# ============================================================================
+
+### Criar tarefa principal (espera 201) - captura o id
 # @name criarTarefa
 POST {{base}}/tarefas
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "titulo": "Entregar trabalho de Web 2 e BD 2", "prioridade": "alta", "etiquetaIds": [{{etiquetaId}}] }
+{
+  "titulo": "Entregar trabalho de Web 2 e BD 2",
+  "descricao": "Entrega final das disciplinas",
+  "prioridade": "alta",
+  "prazo": "2026-12-20T18:00:00.000Z",
+  "etiquetaIds": [{{etiquetaId}}]
+}
 
 ###
 
 @tarefaId = {{criarTarefa.response.body.id}}
 
-### Criar subtarefa
+### Criar subtarefa (nivel 2) (espera 201) - captura o id
 # @name criarSubtarefa
 POST {{base}}/tarefas
 Authorization: Bearer {{token}}
@@ -105,85 +158,277 @@ Content-Type: application/json
 
 @subtarefaId = {{criarSubtarefa.response.body.id}}
 
-### Criar sub-subtarefa (nível 3)
+### Criar sub-subtarefa (nivel 3) (espera 201) - captura o id
 # @name criarNivel3
 POST {{base}}/tarefas
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "titulo": "Detalhar as tabelas", "tarefaPaiId": {{subtarefaId}} }
+{ "titulo": "Detalhar as tabelas", "prioridade": "baixa", "tarefaPaiId": {{subtarefaId}} }
 
 ###
 
 @nivel3Id = {{criarNivel3.response.body.id}}
 
-### Criar subtarefa no quarto nível (espera 422)
+### Criar subtarefa no quarto nivel (espera 422)
 POST {{base}}/tarefas
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "titulo": "Nível 4", "tarefaPaiId": {{nivel3Id}} }
+{ "titulo": "Nivel 4", "tarefaPaiId": {{nivel3Id}} }
 
-### Listar tarefas
+### Criar tarefa com campo desconhecido (espera 400)
+POST {{base}}/tarefas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "titulo": "Teste", "status": "concluida" }
+
+### Criar tarefa sem titulo (espera 400)
+POST {{base}}/tarefas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "prioridade": "alta" }
+
+### Criar tarefa com prioridade invalida (espera 400)
+POST {{base}}/tarefas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "titulo": "Teste", "prioridade": "altissima" }
+
+
+# ============================================================================
+# TAREFAS - LEITURA
+# ============================================================================
+
+### Listar tarefas (somente raiz)
 GET {{base}}/tarefas
 Authorization: Bearer {{token}}
 
-### Listar com filtros
+### Listar com filtros de prioridade e busca
 GET {{base}}/tarefas?prioridade=alta&busca=Entregar
 Authorization: Bearer {{token}}
 
-### Detalhar tarefa (árvore)
+### Listar tarefas em andamento
+GET {{base}}/tarefas?status=em_andamento
+Authorization: Bearer {{token}}
+
+### Listar tarefas concluidas
+GET {{base}}/tarefas?status=concluida
+Authorization: Bearer {{token}}
+
+### Listar tarefas arquivadas
+GET {{base}}/tarefas?arquivadas=true
+Authorization: Bearer {{token}}
+
+### Listar tarefas por etiqueta
+GET {{base}}/tarefas?etiquetaId={{etiquetaId}}
+Authorization: Bearer {{token}}
+
+### Listar com filtro invalido (espera 400)
+GET {{base}}/tarefas?status=arquivada
+Authorization: Bearer {{token}}
+
+### Detalhar tarefa com arvore de subtarefas
 GET {{base}}/tarefas/{{tarefaId}}
 Authorization: Bearer {{token}}
 
-### Editar tarefa
+### Detalhar tarefa inexistente (espera 404)
+GET {{base}}/tarefas/999999
+Authorization: Bearer {{token}}
+
+### Detalhar com id invalido (espera 400)
+GET {{base}}/tarefas/abc
+Authorization: Bearer {{token}}
+
+
+# ============================================================================
+# TAREFAS - EDICAO
+# ============================================================================
+
+### Editar tarefa (espera 200)
 PATCH {{base}}/tarefas/{{tarefaId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "titulo": "Entregar trabalho final", "prioridade": "urgente", "prazo": null, "etiquetaIds": [{{etiquetaId}}] }
+{
+  "titulo": "Entregar trabalho final",
+  "descricao": "Versao revisada",
+  "prioridade": "urgente",
+  "prazo": null,
+  "etiquetaIds": [{{etiquetaId}}]
+}
 
-### Editar tarefa tentando mudar status (espera 400)
+### Editar tentando mudar status (espera 400)
 PATCH {{base}}/tarefas/{{tarefaId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "status": "em_andamento" }
 
-### Mover tarefa para Em andamento
+### Editar sem nenhum campo (espera 400)
+PATCH {{base}}/tarefas/{{tarefaId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### Editar tarefa inexistente (espera 404)
+PATCH {{base}}/tarefas/999999
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "titulo": "Nao existe" }
+
+
+# ============================================================================
+# TAREFAS - MOVIMENTACAO
+# ============================================================================
+
+### Mover tarefa para Em andamento (espera 200)
 PATCH {{base}}/tarefas/{{tarefaId}}/mover
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "status": "em_andamento", "posicao": 0 }
 
-### Mover usando status concluida (espera 400)
-PATCH {{base}}/tarefas/{{tarefaId}}/mover
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{ "status": "concluida", "posicao": 0 }
-
-### Concluir sub-subtarefa (nível 3)
-POST {{base}}/tarefas/{{nivel3Id}}/concluir
-Authorization: Bearer {{token}}
-
-### Concluir subtarefa
-POST {{base}}/tarefas/{{subtarefaId}}/concluir
-Authorization: Bearer {{token}}
-
-### Concluir tarefa principal (retorna gamificação)
-POST {{base}}/tarefas/{{tarefaId}}/concluir
-Authorization: Bearer {{token}}
-
-### Mover tarefa concluída (espera 409)
+### Mover tarefa para A fazer (espera 200)
 PATCH {{base}}/tarefas/{{tarefaId}}/mover
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "status": "a_fazer", "posicao": 0 }
 
-### Perfil de gamificação
+### Mover usando status concluida (espera 400 - use /concluir)
+PATCH {{base}}/tarefas/{{tarefaId}}/mover
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "concluida", "posicao": 0 }
+
+### Mover com posicao negativa (espera 400)
+PATCH {{base}}/tarefas/{{tarefaId}}/mover
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "em_andamento", "posicao": -1 }
+
+
+# ============================================================================
+# TAREFAS - CONCLUSAO (XP, nivel, streak, conquistas)
+# ============================================================================
+
+### Concluir sub-subtarefa (nivel 3) (espera 200)
+POST {{base}}/tarefas/{{nivel3Id}}/concluir
+Authorization: Bearer {{token}}
+
+### Concluir subtarefa (espera 200)
+POST {{base}}/tarefas/{{subtarefaId}}/concluir
+Authorization: Bearer {{token}}
+
+### Concluir tarefa principal (espera 200 com bloco gamificacao)
+POST {{base}}/tarefas/{{tarefaId}}/concluir
+Authorization: Bearer {{token}}
+
+### Concluir a mesma tarefa de novo (espera 409)
+POST {{base}}/tarefas/{{tarefaId}}/concluir
+Authorization: Bearer {{token}}
+
+### Concluir tarefa inexistente (espera 404)
+POST {{base}}/tarefas/999999/concluir
+Authorization: Bearer {{token}}
+
+
+# ============================================================================
+# TAREFAS CONCLUIDAS - REGRAS DE IMUTABILIDADE
+# ============================================================================
+
+### Editar tarefa concluida (espera 409)
+PATCH {{base}}/tarefas/{{tarefaId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "titulo": "Tentativa apos concluir" }
+
+### Mover tarefa concluida (espera 409)
+PATCH {{base}}/tarefas/{{tarefaId}}/mover
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "a_fazer", "posicao": 0 }
+
+### Adicionar subtarefa a tarefa concluida (espera 409)
+POST {{base}}/tarefas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "titulo": "Subtarefa tardia", "tarefaPaiId": {{tarefaId}} }
+
+
+# ============================================================================
+# ARQUIVAMENTO
+# ============================================================================
+
+### Arquivar tarefa concluida (espera 200)
+POST {{base}}/tarefas/{{tarefaId}}/arquivar
+Authorization: Bearer {{token}}
+
+### Listar tarefas arquivadas (espera 200)
+GET {{base}}/tarefas?arquivadas=true
+Authorization: Bearer {{token}}
+
+### Detalhar tarefa arquivada (espera 200)
+GET {{base}}/tarefas/{{tarefaId}}
+Authorization: Bearer {{token}}
+
+### Arquivar a mesma tarefa de novo (espera 409)
+POST {{base}}/tarefas/{{tarefaId}}/arquivar
+Authorization: Bearer {{token}}
+
+### Desarquivar tarefa (espera 200)
+POST {{base}}/tarefas/{{tarefaId}}/desarquivar
+Authorization: Bearer {{token}}
+
+### Desarquivar a mesma tarefa de novo (espera 409)
+POST {{base}}/tarefas/{{tarefaId}}/desarquivar
+Authorization: Bearer {{token}}
+
+### Criar tarefa nao concluida para testar arquivamento (espera 201)
+# @name criarNaoConcluida
+POST {{base}}/tarefas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "titulo": "Tarefa nao concluida" }
+
+###
+
+@naoConcluidaId = {{criarNaoConcluida.response.body.id}}
+
+### Arquivar tarefa nao concluida (espera 409)
+POST {{base}}/tarefas/{{naoConcluidaId}}/arquivar
+Authorization: Bearer {{token}}
+
+### Arquivar concluidas em lote (espera 200 com { total })
+POST {{base}}/tarefas/arquivar-concluidas
+Authorization: Bearer {{token}}
+
+### Listar arquivadas apos o lote (espera 200)
+GET {{base}}/tarefas?arquivadas=true
+Authorization: Bearer {{token}}
+
+### Desarquivar a tarefa principal apos o lote (espera 200)
+POST {{base}}/tarefas/{{tarefaId}}/desarquivar
+Authorization: Bearer {{token}}
+
+
+# ============================================================================
+# GAMIFICACAO
+# ============================================================================
+
+### Perfil de gamificacao (XP, nivel, streak, conquistas)
 GET {{base}}/gamificacao/perfil
 Authorization: Bearer {{token}}
 
@@ -191,77 +436,221 @@ Authorization: Bearer {{token}}
 GET {{base}}/gamificacao/eventos?limite=20
 Authorization: Bearer {{token}}
 
-### Histórico
+### Eventos com limite invalido (espera 400)
+GET {{base}}/gamificacao/eventos?limite=999
+Authorization: Bearer {{token}}
+
+
+# ============================================================================
+# HISTORICO
+# ============================================================================
+
+### Historico geral
 GET {{base}}/historico?limite=50
 Authorization: Bearer {{token}}
 
-### Histórico de uma tarefa
+### Historico de uma tarefa
 GET {{base}}/historico?tarefaId={{tarefaId}}
 Authorization: Bearer {{token}}
 
-### Listar anotações da tarefa
+### Historico com limite invalido (espera 400)
+GET {{base}}/historico?limite=999
+Authorization: Bearer {{token}}
+
+
+# ============================================================================
+# ANOTACOES
+# ============================================================================
+
+### Listar anotacoes da tarefa
 GET {{base}}/tarefas/{{tarefaId}}/anotacoes
 Authorization: Bearer {{token}}
 
-### Criar anotação
+### Criar anotacao (espera 201) - captura o id
 # @name criarAnotacao
 POST {{base}}/tarefas/{{tarefaId}}/anotacoes
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "texto": "Revisar a introdução",
-  "checklist": [{ "texto": "Ler o enunciado", "feito": true }, { "texto": "Escrever a conclusão" }],
-  "anexos": [{ "nome": "Enunciado", "url": "https://exemplo.com/enunciado.pdf", "tipo": "pdf" }]
+  "texto": "Revisar a introducao",
+  "checklist": [
+    { "texto": "Ler o enunciado", "feito": true },
+    { "texto": "Escrever a conclusao", "feito": false }
+  ],
+  "anexos": [
+    { "nome": "Enunciado", "url": "https://exemplo.com/enunciado.pdf", "tipo": "pdf" }
+  ]
 }
 
 ###
 
 @anotacaoId = {{criarAnotacao.response.body.id}}
 
-### Editar anotação
+### Criar anotacao com texto vazio (espera 400)
+POST {{base}}/tarefas/{{tarefaId}}/anotacoes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "texto": "" }
+
+### Criar anotacao com URL invalida (espera 400)
+POST {{base}}/tarefas/{{tarefaId}}/anotacoes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "texto": "Teste", "anexos": [{ "nome": "Arquivo", "url": "nao-e-url" }] }
+
+### Criar anotacao em tarefa inexistente (espera 404)
+POST {{base}}/tarefas/999999/anotacoes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "texto": "Teste" }
+
+### Editar anotacao (espera 200)
 PATCH {{base}}/anotacoes/{{anotacaoId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "texto": "Revisar a introdução e a conclusão", "checklist": [{ "texto": "Ler o enunciado", "feito": true }] }
+{
+  "texto": "Revisar a introducao e a conclusao",
+  "checklist": [
+    { "texto": "Ler o enunciado", "feito": true },
+    { "texto": "Escrever a conclusao", "feito": true }
+  ]
+}
 
-### Excluir anotação
+### Editar anotacao com id invalido (espera 400)
+PATCH {{base}}/anotacoes/123
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "texto": "Teste" }
+
+### Excluir anotacao (espera 204)
 DELETE {{base}}/anotacoes/{{anotacaoId}}
 Authorization: Bearer {{token}}
 
-### Configuração do quadro
+
+# ============================================================================
+# CONFIGURACAO DO QUADRO
+# ============================================================================
+
+### Obter configuracao do quadro
 GET {{base}}/config/quadro
 Authorization: Bearer {{token}}
 
-### Salvar configuração do quadro
+### Salvar configuracao do quadro (espera 200)
 PUT {{base}}/config/quadro
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "colunas": ["a_fazer", "em_andamento", "concluida"], "tema": "escuro", "mostrarConcluidas": false, "ordenacaoPadrao": "prazo", "limiteWip": 7 }
+{
+  "colunas": ["a_fazer", "em_andamento", "concluida"],
+  "tema": "escuro",
+  "mostrarConcluidas": false,
+  "ordenacaoPadrao": "prazo",
+  "limiteWip": 7,
+  "diasParaArquivar": 7
+}
 
-### Relatório resumo
+### Desativar o arquivamento automatico (espera 200)
+PUT {{base}}/config/quadro
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "diasParaArquivar": null }
+
+### Salvar dias de arquivamento invalidos (espera 400)
+PUT {{base}}/config/quadro
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "diasParaArquivar": 0 }
+
+### Salvar configuracao vazia (espera 400)
+PUT {{base}}/config/quadro
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### Salvar limite WIP fora do intervalo (espera 400)
+PUT {{base}}/config/quadro
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "limiteWip": 100 }
+
+### Salvar colunas repetidas (espera 400)
+PUT {{base}}/config/quadro
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "colunas": ["a_fazer", "a_fazer"] }
+
+
+# ============================================================================
+# RELATORIOS
+# ============================================================================
+
+### Resumo (status, prioridade, atrasadas, concluidas na semana)
 GET {{base}}/relatorios/resumo
 Authorization: Bearer {{token}}
 
-### XP por dia
+### XP por dia (ultimos 30 dias)
 GET {{base}}/relatorios/xp-por-dia?dias=30
 Authorization: Bearer {{token}}
 
-### Atividades por tipo
+### Atividades por tipo (ultimos 30 dias)
 GET {{base}}/relatorios/atividades-por-tipo?dias=30
 Authorization: Bearer {{token}}
 
-### Excluir subtarefa (cascata)
+### XP por dia com periodo invalido (espera 400)
+GET {{base}}/relatorios/xp-por-dia?dias=999
+Authorization: Bearer {{token}}
+
+
+# ============================================================================
+# ROTAS E PAYLOADS INVALIDOS (ERROS GERAIS)
+# ============================================================================
+
+### Rota inexistente (espera 404)
+GET {{base}}/rota-que-nao-existe
+
+### POST com JSON malformado (espera 400)
+POST {{base}}/tarefas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "titulo": "Sem fechar aspas }
+
+
+# ============================================================================
+# EXCLUSOES (execute por ultimo)
+# ============================================================================
+
+### Excluir subtarefa (cascata nas filhas) (espera 204)
 DELETE {{base}}/tarefas/{{subtarefaId}}
 Authorization: Bearer {{token}}
 
-### Excluir tarefa principal
+### Excluir tarefa principal (espera 204)
 DELETE {{base}}/tarefas/{{tarefaId}}
 Authorization: Bearer {{token}}
 
-### Excluir etiqueta
+### Excluir tarefa nao concluida criada no teste de arquivamento (espera 204)
+DELETE {{base}}/tarefas/{{naoConcluidaId}}
+Authorization: Bearer {{token}}
+
+### Excluir tarefa inexistente (espera 404)
+DELETE {{base}}/tarefas/999999
+Authorization: Bearer {{token}}
+
+### Excluir etiqueta (espera 204)
 DELETE {{base}}/etiquetas/{{etiquetaId}}
 Authorization: Bearer {{token}}
 
+### Excluir etiqueta inexistente (espera 404)
+DELETE {{base}}/etiquetas/999999
+Authorization: Bearer {{token}}

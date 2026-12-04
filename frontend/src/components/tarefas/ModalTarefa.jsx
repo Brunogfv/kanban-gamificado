@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { mensagemDeErro } from '../../api/cliente';
-import { useConcluirTarefa, useTarefa } from '../../hooks/useTarefas';
+import {
+  useArquivarTarefa,
+  useConcluirTarefa,
+  useDesarquivarTarefa,
+  useTarefa,
+} from '../../hooks/useTarefas';
 import { obterStatus } from '../../utils/status';
 import AbaAnotacoes from './AbaAnotacoes';
 import AbaHistorico from './AbaHistorico';
@@ -18,6 +23,8 @@ const ABAS = [
 export default function ModalTarefa({ tarefaId, parametros, aoFechar }) {
   const { data: tarefa, isLoading, isError, error, refetch } = useTarefa(tarefaId);
   const concluir = useConcluirTarefa(parametros);
+  const arquivar = useArquivarTarefa();
+  const desarquivar = useDesarquivarTarefa();
   const [aba, setAba] = useState('detalhes');
 
   useEffect(() => {
@@ -85,6 +92,26 @@ export default function ModalTarefa({ tarefaId, parametros, aoFechar }) {
                 className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {concluir.isPending ? 'Concluindo...' : 'Concluir tarefa'}
+              </button>
+            )}
+            {tarefa && tarefa.status === 'concluida' && !tarefa.arquivadaEm && (
+              <button
+                type="button"
+                onClick={() => arquivar.mutate(tarefa.id)}
+                disabled={arquivar.isPending}
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                {arquivar.isPending ? 'Arquivando...' : 'Arquivar'}
+              </button>
+            )}
+            {tarefa && tarefa.arquivadaEm && (
+              <button
+                type="button"
+                onClick={() => desarquivar.mutate(tarefa.id)}
+                disabled={desarquivar.isPending}
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                {desarquivar.isPending ? 'Desarquivando...' : 'Desarquivar'}
               </button>
             )}
             <button

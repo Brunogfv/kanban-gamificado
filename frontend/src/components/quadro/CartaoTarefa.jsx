@@ -59,6 +59,12 @@ export default function CartaoTarefa({ tarefa, arrastando = false }) {
         </div>
       )}
 
+      {tarefa.arquivadaEm && (
+        <p className="mt-2 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+          Arquivada
+        </p>
+      )}
+
       <div className="mt-3 flex items-center justify-between gap-2 text-[11px]">
         <span className={atrasada ? 'font-semibold text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}>
           {tarefa.prazo
